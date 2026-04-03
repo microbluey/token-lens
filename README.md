@@ -13,6 +13,7 @@ Recommended images:
 
 ## Features
 
+- **Privacy First (100% Local)**: Your API keys are stored securely in your local machine's storage. All requests are made directly from your computer to the API providers (P2P). No intermediary servers, no cloud sync, zero telemetry.
 - **Cross-Platform**: Fully supports macOS, Windows, and Linux.
 - **Multi-Account Support**: Manage multiple API keys across different providers (OpenRouter, Custom New-API proxies, etc.).
 - **Mini Mode**: Collapse the widget into a compact, unobtrusive pill-shape.
@@ -20,11 +21,29 @@ Recommended images:
 - **Extensible Plugin System**: Easily add support for new API providers.
 - **System Tray Integration**: Crisp native tray icon with quick access to show/hide the widget.
 
+## 🛡️ Security & Privacy Guarantee
+
+We understand that LLM API keys are sensitive and highly valuable. TokenLens is designed with a strict **Privacy-First** architecture:
+
+1. **Zero Telemetry & No Tracking**: The application does not collect, log, or send any usage data to us or any third parties. 
+2. **Direct P2P Communication**: When fetching your quota, your computer talks *directly* to the API provider (e.g., `https://openrouter.ai`). There are no middleman servers or proxies involved.
+3. **Local Storage Only**: Your API keys are saved exclusively in your computer's local `localStorage` file. They never leave your device.
+4. **Open Source Verification**: The entire codebase is open source and extremely lightweight. You can verify exactly how your keys are handled by inspecting the `providers/` directory.
+
+> **Tip for Custom API Users**: Always ensure your custom API endpoints use `https://` to encrypt your traffic. TokenLens will warn you if you attempt to send an API key over unencrypted `http://`.
+
 ## Installation
 
+### Pre-built Binaries (Recommended)
+You can download the pre-built application for your operating system from the [Releases page](https://github.com/wade/token-lens/releases).
+- **macOS**: `.dmg`
+- **Windows**: `.exe`
+- **Linux**: `.AppImage` / `.deb`
+
+### Run from Source
 1. Clone the repository:
    ```bash
-   git https://github.com/microbluey/token-lens.git
+   git clone https://github.com/wade/token-lens.git
    cd token-lens
    ```
 2. Install dependencies:
