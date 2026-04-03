@@ -1,6 +1,10 @@
 # TokenLens
 
 A sleek, glassmorphism-styled universal desktop widget for monitoring your LLM API usage and quota limits across multiple providers. Built with Electron.
+<img width="292" height="252" alt="image" src="https://github.com/user-attachments/assets/03e8a47d-709f-460b-b8fa-7f8f40d00fb3" />
+<img width="232" height="92" alt="image" src="https://github.com/user-attachments/assets/175846c9-f11e-44a7-844b-23c7fd862e8f" />
+
+
 
 ## Features
 
