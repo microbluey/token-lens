@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>API Monitor</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    
+    :root {
+      --bg: rgba(45, 45, 45, 0.85);
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #60a5fa;
+      --border: rgba(255, 255, 255, 0.1);
+      
+      --color-good: #4ade80;
+      --color-warn: #facc15;
+      --color-danger: #f87171;
+    }
+    
+    body {
+      margin: 0; padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text); overflow: hidden;
+      background-color: transparent; user-select: none;
+      -webkit-font-smoothing: antialiased;
+      width: 100vw; height: 100vh;
+    }
+    
+    .widget-container {
+      width: 100vw; height: 100vh;
+      padding: 6px;
+      box-sizing: border-box;
+      background-color: transparent;
+      display: flex;
+    }
+    
+    .widget {
+      background: var(--bg);
+      backdrop-filter: blur(24px) saturate(150%);
+      -webkit-backdrop-filter: blur(24px) saturate(150%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      width: 100%; height: 100%; box-sizing: border-box;
+      display: flex; flex-direction: column; -webkit-app-region: drag;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255,255,255,0.1);
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      overflow: hidden; 
+      position: relative; /* For the background progress bar */
+    }
+    
+    /* Background Progress Bar for Mini Mode */
+    .mini-bg-progress {
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      width: 0%;
+      background: rgba(74, 222, 128, 0.3);
+      border-right: 1px solid rgba(74, 222, 128, 0.6);
+      z-index: 0; /* Behind everything */
+      transition: width 1s cubic-bezier(0.16, 1, 0.3, 1), background 0.5s ease, border-color 0.5s ease;
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.mini-mode .mini-bg-progress {
+      opacity: 1;
+    }
+    
+    /* Ensure content sits above the background progress */
+    .header {
+      position: relative;
+      z-index: 10;
+    }
+    .content {
+      position: relative;
+      z-index: 1;
+    }
+    
+    /* Header */
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px 0;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--color-good);
+      box-shadow: 0 0 6px var(--color-good);
+      animation: pulse 2s infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse {
+      0% { opacity: 0.6; box-shadow: 0 0 3px var(--color-good); }
+      50% { opacity: 1; box-shadow: 0 0 6px var(--color-good); }
+      100% { opacity: 0.6; box-shadow: 0 0 3px var(--color-good); }
+    }
+    
+    /* Make sure clicks pass through the app drag region for dropdown */
+    .provider-dropdown { position: relative; -webkit-app-region: no-drag; z-index: 20; }
+    .provider-trigger {
+      display: flex; align-items: center; gap: 4px; cursor: pointer;
+      padding: 2px 4px; border-radius: 6px; transition: background 0.2s;
+      -webkit-app-region: no-drag; /* CRITICAL: allow clicks on trigger */
+    }
+    .provider-trigger:hover { background: rgba(255,255,255,0.1); }
+    .provider-name {
+      font-size: 11px; font-weight: 700; letter-spacing: 1px;
+      max-width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .provider-trigger .chevron { width: 12px; height: 12px; opacity: 0.7; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    
+    .provider-menu {
+      position: absolute; top: calc(100% + 6px); left: 0;
+      background: rgba(40, 40, 40, 0.95); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
+      min-width: 140px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      z-index: 100; padding: 4px 0;
+      transform-origin: top left; animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      -webkit-app-region: no-drag; /* CRITICAL: allow clicks on menu items */
+    }
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .provider-option {
+      padding: 8px 12px; font-size: 11px; font-weight: 500;
+      cursor: pointer; color: var(--text); display: flex; align-items: center; gap: 8px;
+      transition: background 0.2s;
+      -webkit-app-region: no-drag; /* ensure item is clickable */
+    }
+    .provider-option:hover { background: rgba(255,255,255,0.08); }
+    .provider-option.active { color: var(--text); font-weight: 600; }
+    .provider-option.active svg { color: var(--accent); }
+    
+    .provider-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 4px 0; }
+    .provider-action {
+      padding: 8px 12px; font-size: 11px; font-weight: 500;
+      cursor: pointer; color: var(--text-muted); display: flex; align-items: center; gap: 8px;
+      transition: all 0.2s;
+      -webkit-app-region: no-drag; /* ensure action is clickable */
+    }
+    .provider-action:hover { color: var(--text); background: rgba(255,255,255,0.08); }
+    .provider-action svg { width: 14px; height: 14px; }
+    
+    /* Controls */
+    .controls { -webkit-app-region: no-drag; display: flex; gap: 2px; }
+    .btn {
+      background: transparent; border: none; color: var(--text-muted);
+      cursor: pointer; padding: 4px; width: 22px; height: 22px;
+      border-radius: 6px; display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s ease;
+    }
+    .btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;}
+    .btn:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+    .btn.active { background: rgba(255,255,255,0.15); color: var(--accent); }
+    
+    /* Main Content */
+    .content {
+      padding: 10px 14px 14px; flex: 1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: opacity 0.2s ease;
+    }
+    
+    /* Mini Mode Layout adjustments */
+    body.mini-mode .widget {
+      border-radius: 14px;
+    }
+    body.mini-mode .header {
+      padding: 10px 12px 0;
+      position: absolute; /* Take header out of flow to overlay */
+      top: 0; left: 0; right: 0;
+    }
+    body.mini-mode .provider-dropdown {
+      display: none;
+    }
+    body.mini-mode .content {
+      flex-direction: row;
+      justify-content: flex-end;
+      align-items: flex-end;
+      padding: 0 12px 10px;
+      height: 100%;
+    }
+    body.mini-mode .ring-container {
+      display: none; /* Completely hide ring in mini mode */
+    }
+    body.mini-mode .limit-text {
+      display: none;
+    }
+    
+    /* The right-side text in Mini Mode */
+    .mini-stats {
+      display: none;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    body.mini-mode .mini-stats {
+      display: flex;
+    }
+    .mini-remaining {
+      font-size: 20px; font-weight: 700; color: var(--text);
+      letter-spacing: -0.5px; line-height: 1.1;
+    }
+    .mini-remaining span { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-right: 1px; }
+    .mini-used {
+      font-size: 10px; font-weight: 500; color: var(--text-muted); margin-top: 2px;
+    }
+    
+    /* Circular Progress Ring (Normal) */
+    .ring-container {
+      position: relative;
+      width: 110px; height: 110px;
+      display: flex; justify-content: center; align-items: center;
+      margin-bottom: 12px;
+      transition: all 0.3s ease;
+    }
+    .ring-svg {
+      transform: rotate(-90deg);
+      width: 110px; height: 110px;
+      filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.3));
+      transition: filter 0.5s;
+    }
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.06);
+      stroke-width: 8;
+    }
+    .ring-fill {
+      fill: none;
+      stroke: var(--color-good);
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 314; /* 2 * PI * R (R=50) */
+      stroke-dashoffset: 314; 
+      transition: stroke-dashoffset 1s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.5s;
+    }
+    
+    /* Ring Inner Content (Normal) */
+    .ring-content {
+      position: absolute;
+      display: flex; flex-direction: column; align-items: center;
+      text-align: center;
+    }
+    .ring-label {
+      font-size: 8px; font-weight: 500; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;
+    }
+    .ring-value {
+      font-size: 20px; font-weight: 700; color: var(--text);
+      letter-spacing: -0.5px; line-height: 1.1;
+    }
+    .ring-value span { font-size: 11px; font-weight: 600; color: var(--text-muted); margin-right: 1px; }
+    
+    /* Limit Text Pill (Normal) */
+    .limit-text {
+      font-size: 10px; font-weight: 500; color: var(--text);
+      background: rgba(0,0,0,0.4); padding: 4px 12px; border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    
+    /* Details Panel */
+    .ext-stats {
+      display: none; width: 100%;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px; margin-top: 12px;
+      animation: slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .ext-stats.show { display: grid; }
+    body.mini-mode .ext-stats { display: none !important; } /* Never show in mini mode */
+    
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .stat-box {
+      background: rgba(0,0,0,0.2); border-radius: 8px;
+      padding: 8px 4px; text-align: center;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+    .stat-label { font-size: 8px; color: var(--text-muted); margin-bottom: 2px; display: block; font-weight: 500;}
+    .stat-val { font-size: 11px; font-weight: 600; color: var(--text); }
+    
+    /* Setup View */
+    .setup { display: flex; flex-direction: column; gap: 10px; -webkit-app-region: no-drag; justify-content: center; height: 100%; width: 100%; }
+    body.mini-mode .setup { display: none; }
+    
+    .setup-desc { font-size: 11px; color: var(--text-muted); text-align: center; line-height: 1.4; margin-bottom: 2px; }
+    
+    .input-group { display: flex; flex-direction: column; gap: 6px; }
+    
+    input, .setup-select {
+      background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px; color: white; padding: 8px 10px; font-size: 11px;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+      font-family: 'Inter', sans-serif; box-sizing: border-box; width: 100%;
+    }
+    input[type="password"] { font-family: monospace; letter-spacing: 1px; }
+    input:focus, .setup-select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2); }
+    input::placeholder { color: #52525b; letter-spacing: normal; font-family: 'Inter', sans-serif; }
+    
+    .setup-actions { display: flex; gap: 6px; margin-top: 4px; }
+    .setup-btn {
+      flex: 1; padding: 8px; border-radius: 8px; cursor: pointer;
+      font-size: 11px; font-weight: 600; transition: all 0.2s; border: none;
+    }
+    .btn-primary { background: var(--text); color: #000; }
+    .btn-primary:hover { background: #fff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(255,255,255,0.1); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-danger { background: rgba(248, 113, 113, 0.15); color: var(--color-danger); }
+    .btn-danger:hover { background: rgba(248, 113, 113, 0.25); }
+    .btn-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.2); }
+    
+    .link { font-size: 10px; color: var(--text-muted); text-decoration: none; text-align: center; cursor: pointer; transition: color 0.2s; margin-top: 2px;}
+    .link:hover { color: var(--text); text-decoration: underline; }
+    
+    .hidden { display: none !important; }
+    
+    /* Log Console (Hidden for production) */
+    .log-console {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="widget" id="widgetContainer">
+      
+      <!-- Background Progress Bar specifically for Mini Mode -->
+      <div class="mini-bg-progress" id="miniBgProgress"></div>
+
+      <div class="header">
+        <div class="brand">
+          <div class="dot" id="statusDot"></div>
+          <div class="provider-dropdown" id="providerDropdown">
+            <div class="provider-trigger" id="providerTrigger">
+              <span class="provider-name" id="providerName">--</span>
+              <svg viewBox="0 0 24 24" class="chevron"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <div class="provider-menu hidden" id="providerMenu">
+              <div id="providerOptions"></div>
+              <div class="provider-divider"></div>
+              <div class="provider-action" id="providerAddBtn">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14m-7-7h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+                Add New...
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="miniBtn" title="Toggle Mini Mode">
+            <!-- Shrink/Expand Icon -->
+            <svg viewBox="0 0 24 24" id="miniIcon"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+          </button>
+          <button class="btn" id="detailsBtn" title="Details">
+            <svg viewBox="0 0 24 24"><path d="M3 3v18h18M9 17l5-5 5 5M9 12l5-5 5 5"/></svg>
+          </button>
+          <button class="btn" id="refreshBtn" title="Refresh">
+            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
+          <button class="btn" id="settingsBtn" title="Settings">
+            <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          </button>
+          <button class="btn" id="closeBtn" title="Hide">
+            <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="dataView" class="content hidden">
+        
+        <!-- Circular Ring (Hidden in Mini Mode) -->
+        <div class="ring-container" id="ringContainer">
+          <svg class="ring-svg" viewBox="0 0 140 140" id="ringSvg">
+            <circle class="ring-bg" id="ringBg" cx="70" cy="70" r="50"></circle>
+            <circle class="ring-fill" id="ringFill" cx="70" cy="70" r="50"></circle>
+          </svg>
+          <div class="ring-content">
+            <span class="ring-label">Remaining</span>
+            <div class="ring-value" id="remainingText"><span>$</span>--</div>
+          </div>
+        </div>
+        
+        <!-- Right side stats for Mini Mode -->
+        <div class="mini-stats">
+          <div class="mini-remaining" id="miniRemainingText"><span>$</span>--</div>
+          <div class="mini-used" id="miniUsedText">-- Used</div>
+        </div>
+        
+        <div class="limit-text" id="limitText">-- / -- Used</div>
+        
+        <div class="ext-stats" id="extStats">
+          <div class="stat-box">
+            <span class="stat-label" id="extLabel1">Total</span>
+            <span class="stat-val" id="dailyUsage">--</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" id="extLabel2">Used</span>
+            <span class="stat-val" id="monthlyUsage">--</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" id="extLabel3">Status</span>
+            <span class="stat-val" id="totalUsage">--</span>
+          </div>
+        </div>
+        
+      </div>
+
+      <div id="setupView" class="content">
+        <div class="setup">
+          <div class="setup-desc" id="setupDesc">Add New Account</div>
+          
+          <div class="input-group">
+            <input type="text" id="keyNameInput" placeholder="Account Name (e.g. Main)" spellcheck="false" />
+            <select id="setupProviderSelect" class="setup-select">
+              <!-- Populated dynamically from providers.js -->
+            </select>
+            <input type="text" id="apiUrlInput" placeholder="Base URL (e.g. https://api.xxx.com)" spellcheck="false" class="hidden" />
+            <input type="password" id="apiKeyInput" placeholder="Enter API Key" spellcheck="false" />
+          </div>
+          
+          <div class="setup-actions">
+            <button class="setup-btn btn-primary" id="saveBtn">Save</button>
+            <button class="setup-btn btn-danger hidden" id="deleteBtn">Delete</button>
+            <button class="setup-btn btn-secondary hidden" id="cancelBtn">Cancel</button>
+          </div>
+          <a class="link" id="getKeyLink">Get API Key ↗</a>
+        </div>
+      </div>
+      
+      <div id="logConsole" class="log-console hidden"></div>
+    </div>
+  </div>
+  <!-- Provider Plugins -->
+  <script src="./providers/registry.js"></script>
+  <script src="./providers/openrouter.js"></script>
+  <script src="./providers/newapi.js"></script>
+  
+  <!-- Main Logic -->
+  <script src="./renderer.js"></script>
+</body>
+</html>
