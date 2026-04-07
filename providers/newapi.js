@@ -12,7 +12,12 @@ window.ApiProviders.newapi = {
     if (formattedUrl && !/^https?:\/\//i.test(formattedUrl)) {
       formattedUrl = 'https://' + formattedUrl;
     }
-    
+
+    // Security check: Warn users if they are sending API keys over unencrypted HTTP
+    if (formattedUrl.startsWith('http://') && !formattedUrl.includes('localhost') && !formattedUrl.includes('127.0.0.1')) {
+      console.warn(`[Security Warning] You are sending an API key over unencrypted HTTP to ${formattedUrl}. This is susceptible to interception.`);
+    }
+
     logInfo(`Fetching New-API: ${formattedUrl}/api/usage/token/`);
     const response = await fetch(`${formattedUrl}/api/usage/token/`, {
       method: 'GET',
